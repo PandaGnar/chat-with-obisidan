@@ -78,6 +78,41 @@ describe("parseMessage", () => {
   });
 });
 
+describe("open blocks", () => {
+  it("lists the paths of an open block, one per line", () => {
+    const message =
+      "Here they are:\n\n````obsidian-open\nNotes/a.md\n\n  Projects/b c.md  \n````\n\nDone.";
+    expect(parseMessage(message)).toEqual([
+      { type: "markdown", text: "Here they are:" },
+      { type: "open", paths: ["Notes/a.md", "Projects/b c.md"], pending: false },
+      { type: "markdown", text: "Done." },
+    ]);
+  });
+
+  it("accepts a path on the fence line, wikilink brackets and a leading slash", () => {
+    const message = "```obsidian-open Notes/a.md\n[[Daily note]]\n/Projects/b.md\n./c.md\n```";
+    expect(parseMessage(message)).toEqual([
+      {
+        type: "open",
+        paths: ["Notes/a.md", "Daily note", "Projects/b.md", "c.md"],
+        pending: false,
+      },
+    ]);
+  });
+
+  it("marks a block that is still streaming in as pending", () => {
+    expect(parseMessage("````obsidian-open\nNotes/a.md")).toEqual([
+      { type: "open", paths: ["Notes/a.md"], pending: true },
+    ]);
+  });
+
+  it("drops an open block with no paths", () => {
+    expect(parseMessage("Before.\n\n````obsidian-open\n````")).toEqual([
+      { type: "markdown", text: "Before." },
+    ]);
+  });
+});
+
 describe("parseEditBody", () => {
   it("ignores text outside the markers", () => {
     expect(parseEditBody("p.md", `noise\n${pair("a", "b")}\nmore noise`)).toEqual([

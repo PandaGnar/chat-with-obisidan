@@ -1,5 +1,6 @@
 import { type App, Notice, PluginSettingTab, Setting } from "obsidian";
 import type ClaudeInlinePlugin from "./main";
+import type { EditStatus } from "./reviewQueue";
 
 export interface PluginSettings {
   /** Path or name of the Claude Code executable. */
@@ -17,6 +18,8 @@ export interface PluginSettings {
   localModel: string;
   /** Key for the local server, if it needs one. */
   localApiKey: string;
+  /** Whether edits proposed in chat open for review one after another, without being asked. */
+  reviewQueue: boolean;
 }
 
 export type BackendChoice = "claude" | "local";
@@ -31,6 +34,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   localEndpoint: "",
   localModel: "",
   localApiKey: "",
+  reviewQueue: false,
 };
 
 export interface StoredMessage {
@@ -39,7 +43,14 @@ export interface StoredMessage {
   /** Labels of the notes and selections attached to a user message. */
   contexts?: string[];
   isError?: boolean;
+  /** Review status of each edit the message proposes, in order; null for one not yet reviewed. */
+  edits?: (EditStatus | null)[];
+  /** Outcome of each file the message asked to open, in order. */
+  opens?: OpenStatus[];
 }
+
+/** What became of a request from the chat to open a file in a tab. */
+export type OpenStatus = "opened" | "not-found" | "rate-limited" | "failed";
 
 export interface Conversation {
   id: string;
@@ -126,6 +137,18 @@ export class SettingsTab extends PluginSettingTab {
             this.plugin.settings.chatModel = value.trim();
             await this.plugin.persist();
           }),
+      );
+
+    new Setting(containerEl)
+      .setName("Review queue")
+      .setDesc(
+        "Open the edits Claude proposes in chat one after another, as soon as the reply is complete. Approve each with Ctrl/Cmd+Shift+Y or reject it with Ctrl/Cmd+Shift+N; the next one opens straight away.",
+      )
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.reviewQueue).onChange(async (value) => {
+          this.plugin.settings.reviewQueue = value;
+          await this.plugin.persist();
+        }),
       );
 
     new Setting(containerEl).setName("Local model").setHeading();

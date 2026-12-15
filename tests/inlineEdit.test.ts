@@ -449,6 +449,35 @@ describe("proposeEdit", () => {
     expect(t.text()).toBe(DOC.replace("fox", "dog"));
   });
 
+  it("reports once how the review ended", () => {
+    const outcomes: string[] = [];
+    const propose = (editor: EditorView) => {
+      proposeEdit(editor, {
+        notePath: "a.md",
+        from: FOX_FROM,
+        to: FOX_TO,
+        proposal: "A dog.",
+        onResolve: (outcome) => outcomes.push(outcome),
+      });
+    };
+    const t = setup();
+
+    propose(t.editor);
+    rejectInlineEdit(t.editor);
+    expect(outcomes).toEqual(["rejected"]);
+
+    // Opening another edit over a proposal closes it without a verdict.
+    propose(t.editor);
+    t.open();
+    expect(outcomes).toEqual(["rejected", "dismissed"]);
+    rejectInlineEdit(t.editor);
+    expect(outcomes).toHaveLength(2);
+
+    propose(t.editor);
+    acceptInlineEdit(t.editor);
+    expect(outcomes).toEqual(["rejected", "dismissed", "accepted"]);
+  });
+
   it("can be refined with a follow-up instruction", () => {
     const t = setup();
     proposeEdit(t.editor, { notePath: "a.md", from: FOX_FROM, to: FOX_TO, proposal: "A dog." });

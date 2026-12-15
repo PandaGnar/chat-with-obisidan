@@ -296,6 +296,55 @@ textarea.claude-inline-chat-input {
   overflow-wrap: anywhere;
 }
 
+.claude-inline-edit-title > span:first-child {
+  flex: 1;
+}
+
+.claude-inline-edit-status {
+  flex: none;
+  font-weight: var(--font-semibold, 600);
+}
+
+.claude-inline-edit-card[data-status="reviewing"] {
+  border-color: var(--interactive-accent);
+}
+
+.claude-inline-edit-card[data-status="reviewing"] .claude-inline-edit-status {
+  color: var(--text-accent);
+}
+
+.claude-inline-edit-card[data-status="accepted"] .claude-inline-edit-status {
+  color: var(--text-success, var(--color-green));
+}
+
+.claude-inline-edit-card[data-status="rejected"] .claude-inline-edit-status,
+.claude-inline-edit-card[data-status="failed"] .claude-inline-edit-status {
+  color: var(--text-error, var(--color-red));
+}
+
+.claude-inline-edit-card[data-status="accepted"] pre,
+.claude-inline-edit-card[data-status="rejected"] pre {
+  opacity: 0.6;
+}
+
+.claude-inline-open-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  overflow-wrap: anywhere;
+}
+
+.claude-inline-open-status {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.claude-inline-open-row:not([data-status="opened"]) .claude-inline-open-status {
+  color: var(--text-error, var(--color-red));
+}
+
 .claude-inline-edit-card pre {
   margin: 0;
   padding: 6px 8px;

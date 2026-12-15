@@ -46,6 +46,9 @@ export interface InlineEditHost {
 
 export type InlineStatus = "idle" | "running" | "done";
 
+/** How an inline edit ended: "dismissed" means it was closed by something other than the user's verdict. */
+export type InlineOutcome = "accepted" | "rejected" | "dismissed";
+
 interface InlineValue {
   from: number;
   to: number;
@@ -176,6 +179,8 @@ class InlineSession {
   private error: string | null = null;
   /** The target text the current proposal was generated for. */
   private original = "";
+  /** Told once how this edit ended. */
+  onResolve: ((outcome: InlineOutcome) => void) | null = null;
 
   constructor(
     private readonly view: EditorView,
@@ -275,7 +280,7 @@ class InlineSession {
     const value = this.view.state.field(inlineField);
     if (!value || this.status !== "done" || this.proposal === null) return;
     const insert = this.proposal;
-    this.dispose();
+    this.cancelRun();
     this.view.dispatch({
       changes: { from: value.from, to: value.to, insert },
       selection: { anchor: value.from + insert.length },
@@ -283,20 +288,34 @@ class InlineSession {
       userEvent: "input.claude",
     });
     this.view.focus();
+    this.resolve("accepted");
   }
 
   reject(): void {
-    this.dispose();
+    this.cancelRun();
     if (this.view.state.field(inlineField)?.session === this) {
       this.view.dispatch({ effects: endEffect.of(null) });
     }
     this.view.focus();
+    this.resolve("rejected");
   }
 
+  /** Ends the session without a verdict, as when another edit replaces it or the editor closes. */
   dispose(): void {
+    this.cancelRun();
+    this.resolve("dismissed");
+  }
+
+  private cancelRun(): void {
     const run = this.run;
     this.run = null;
     run?.cancel();
+  }
+
+  private resolve(outcome: InlineOutcome): void {
+    const onResolve = this.onResolve;
+    this.onResolve = null;
+    onResolve?.(outcome);
   }
 
   private finish(request: InlineRunRequest, text: string): void {
@@ -489,9 +508,18 @@ export function startInlineEdit(view: EditorView, options: { notePath: string })
 /** Shows a ready-made replacement for a range as a diff to accept or reject. */
 export function proposeEdit(
   view: EditorView,
-  options: { notePath: string; from: number; to: number; proposal: string; instruction?: string },
+  options: {
+    notePath: string;
+    from: number;
+    to: number;
+    proposal: string;
+    instruction?: string;
+    /** Called once when the proposal is accepted, rejected or closed some other way. */
+    onResolve?: (outcome: InlineOutcome) => void;
+  },
 ): void {
   const session = begin(view, options.from, options.to, options.notePath);
+  session.onResolve = options.onResolve ?? null;
   const original = view.state.doc.sliceString(options.from, options.to);
   session.preset(original, options.proposal, options.instruction ?? "Edit proposed in chat");
   view.dispatch({ effects: diffEffect.of(diffText(original, options.proposal).removed) });

@@ -10,8 +10,10 @@ import {
 import { CancelledError, type RunHandle } from "../backend/types";
 import { parseMessage, type ProposedEdit } from "../editBlocks";
 import type ClaudeInlinePlugin from "../main";
+import { MAX_TABS_PER_MINUTE } from "../main";
 import { buildChatPrompt, CHAT_SYSTEM_PROMPT, type ChatContext, contextLabel } from "../prompts";
-import type { Conversation, StoredMessage } from "../settings";
+import type { EditStatus } from "../reviewQueue";
+import type { Conversation, OpenStatus, StoredMessage } from "../settings";
 
 export const CHAT_VIEW_TYPE = "claude-inline-chat";
 
@@ -29,6 +31,22 @@ function newConversation(): Conversation {
     updatedAt: Date.now(),
   };
 }
+
+const STATUS_LABELS: Record<EditStatus, string> = {
+  queued: "Queued",
+  reviewing: "Reviewing…",
+  accepted: "Accepted",
+  rejected: "Rejected",
+  failed: "Could not place",
+  skipped: "Skipped",
+};
+
+const OPEN_LABELS: Record<OpenStatus, string> = {
+  opened: "Opened",
+  "not-found": "Not found",
+  "rate-limited": `Not opened: limit of ${MAX_TABS_PER_MINUTE} tabs a minute`,
+  failed: "Could not open",
+};
 
 function sameContext(a: ChatContext, b: ChatContext): boolean {
   if (a.kind !== b.kind || a.path !== b.path) return false;
@@ -61,8 +79,10 @@ export class ChatView extends ItemView {
   private conversation: Conversation = newConversation();
   private pendingContexts: ChatContext[] = [];
   private run: RunHandle | null = null;
-  /** Bumped on every render of the streaming reply, so stale async renders are dropped. */
-  private renderToken = 0;
+  /** Bumped on every render of a message, so a slower, older render cannot overwrite a newer one. */
+  private renderTokens = new WeakMap<HTMLElement, number>();
+  /** Where each assistant message on screen is drawn, to redraw it when an edit's status changes. */
+  private messageEls = new WeakMap<StoredMessage, HTMLElement>();
 
   private historyEl!: HTMLSelectElement;
   private messagesEl!: HTMLElement;
@@ -116,6 +136,15 @@ export class ChatView extends ItemView {
     setIcon(deleteButton, "trash-2");
     deleteButton.addEventListener("click", () => {
       void this.deleteConversation();
+    });
+    const closeButton = header.createEl("button", {
+      cls: "clickable-icon",
+      attr: { "aria-label": "Close chat" },
+    });
+    setIcon(closeButton, "x");
+    closeButton.addEventListener("click", () => {
+      // Conversations are saved, so closing the view loses nothing.
+      this.leaf.detach();
     });
 
     this.messagesEl = root.createDiv({ cls: "claude-inline-chat-messages" });
@@ -245,12 +274,13 @@ export class ChatView extends ItemView {
     this.renderAll();
 
     const replyEl = this.messagesEl.lastElementChild as HTMLElement;
+    this.messageEls.set(reply, replyEl);
     let lastRender = 0;
     let trailing: number | null = null;
     const renderReply = () => {
       trailing = null;
       lastRender = Date.now();
-      void this.renderAssistant(replyEl, reply.text, true);
+      void this.renderAssistant(replyEl, reply, true);
     };
 
     this.setStatus("Thinking…");
@@ -290,7 +320,7 @@ export class ChatView extends ItemView {
       this.setStatus("");
       this.updateSendButton();
       if (this.conversation === conversation) {
-        void this.renderAssistant(replyEl, reply.text, false, reply.isError);
+        void this.renderAssistant(replyEl, reply, false);
       }
     };
 
@@ -299,6 +329,8 @@ export class ChatView extends ItemView {
         reply.text = result.text;
         conversation.sessionId = result.sessionId ?? conversation.sessionId;
         finish();
+        void this.openRequested(reply);
+        if (this.plugin.settings.reviewQueue) this.queueEdits(reply);
       },
       (error: unknown) => {
         if (error instanceof CancelledError) {
@@ -348,7 +380,8 @@ export class ChatView extends ItemView {
         this.renderUser(message);
       } else {
         const el = this.messagesEl.createDiv({ cls: "claude-inline-chat-message is-assistant" });
-        void this.renderAssistant(el, message.text, false, message.isError);
+        this.messageEls.set(message, el);
+        void this.renderAssistant(el, message, false);
       }
     }
     this.messagesEl.scrollTop = this.messagesEl.scrollHeight;
@@ -400,11 +433,14 @@ export class ChatView extends ItemView {
   /** Renders a reply: Markdown as Markdown, proposed edits as cards. */
   private async renderAssistant(
     el: HTMLElement,
-    text: string,
+    message: StoredMessage,
     streaming: boolean,
-    isError = false,
   ): Promise<void> {
-    const token = ++this.renderToken;
+    const { text, isError = false } = message;
+    let editIndex = 0;
+    let openIndex = 0;
+    const token = (this.renderTokens.get(el) ?? 0) + 1;
+    this.renderTokens.set(el, token);
     const pinned =
       this.messagesEl.scrollHeight - this.messagesEl.scrollTop - this.messagesEl.clientHeight < 40;
 
@@ -417,7 +453,10 @@ export class ChatView extends ItemView {
         const block = staging.createDiv({ cls: "markdown-rendered" });
         await MarkdownRenderer.render(this.app, segment.text, block, "", this);
       } else if (segment.type === "edit") {
-        this.renderEdit(staging, segment.edit);
+        this.renderEdit(staging, segment.edit, message, editIndex++);
+      } else if (segment.type === "open") {
+        this.renderOpen(staging, segment.paths, message, openIndex);
+        openIndex += segment.paths.length;
       } else {
         const card = staging.createDiv({ cls: "claude-inline-edit-card" });
         card.createDiv({
@@ -430,21 +469,106 @@ export class ChatView extends ItemView {
       }
     }
     // A newer render started while this one was awaiting the Markdown renderer.
-    if (token !== this.renderToken && streaming) return;
+    if (token !== this.renderTokens.get(el)) return;
 
     el.toggleClass("is-error", isError);
     el.replaceChildren(...Array.from(staging.childNodes));
     if (pinned) this.messagesEl.scrollTop = this.messagesEl.scrollHeight;
   }
 
-  private renderEdit(parent: HTMLElement, edit: ProposedEdit): void {
+  /** Records where an edit stands, and redraws its message if it is on screen. */
+  private setEditStatus(message: StoredMessage, index: number, status: EditStatus): void {
+    const edits = message.edits ?? [];
+    while (edits.length <= index) edits.push(null);
+    edits[index] = status;
+    message.edits = edits;
+    if (status !== "queued" && status !== "reviewing") void this.plugin.persist();
+    // Through the plugin, because the chat may have been closed and reopened as a new view.
+    this.plugin.redrawMessage(message);
+  }
+
+  /** Redraws a message if this view is showing it. */
+  redrawMessage(message: StoredMessage): void {
+    const el = this.messageEls.get(message);
+    if (el?.isConnected) void this.renderAssistant(el, message, false);
+  }
+
+  /** Opens the files a finished reply asked for, and records what became of each. */
+  private async openRequested(message: StoredMessage): Promise<void> {
+    const paths = parseMessage(message.text).flatMap((segment) =>
+      segment.type === "open" && !segment.pending ? segment.paths : [],
+    );
+    if (paths.length === 0) return;
+    message.opens = await this.plugin.openFiles(paths);
+    void this.plugin.persist();
+    this.plugin.redrawMessage(message);
+  }
+
+  /** Lists the files a reply asked to open; each can be clicked to open it by hand. */
+  private renderOpen(
+    parent: HTMLElement,
+    paths: readonly string[],
+    message: StoredMessage,
+    firstIndex: number,
+  ): void {
     const card = parent.createDiv({ cls: "claude-inline-edit-card" });
+    card.createDiv({ cls: "claude-inline-edit-title", text: "Open in tabs" });
+    paths.forEach((path, offset) => {
+      const status = message.opens?.[firstIndex + offset];
+      const row = card.createDiv({ cls: "claude-inline-open-row" });
+      if (status) row.dataset.status = status;
+      const link = row.createEl("a", { text: path });
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        void this.app.workspace.openLinkText(path, "", "tab");
+      });
+      if (status) row.createSpan({ cls: "claude-inline-open-status", text: OPEN_LABELS[status] });
+    });
+  }
+
+  /** Puts the edits of a finished reply that still need a verdict into the review queue. */
+  private queueEdits(message: StoredMessage): void {
+    const items = parseMessage(message.text)
+      .flatMap((segment) => (segment.type === "edit" ? [segment.edit] : []))
+      .map((edit, index) => ({
+        edit,
+        onStatus: (status: EditStatus) => {
+          this.setEditStatus(message, index, status);
+        },
+      }));
+    this.plugin.queueEdits(items);
+  }
+
+  private renderEdit(
+    parent: HTMLElement,
+    edit: ProposedEdit,
+    message: StoredMessage,
+    index: number,
+  ): void {
+    const status = message.edits?.[index] ?? null;
+    const card = parent.createDiv({ cls: "claude-inline-edit-card" });
+    if (status) card.dataset.status = status;
     const title = card.createDiv({ cls: "claude-inline-edit-title" });
     title.createSpan({ text: edit.path });
-    const review = title.createEl("button", { text: "Review in note" });
-    review.addEventListener("click", () => {
-      void this.plugin.reviewEdit(edit);
-    });
+    if (status) {
+      title.createSpan({ cls: "claude-inline-edit-status", text: STATUS_LABELS[status] });
+    }
+    if (status === null || status === "rejected" || status === "failed" || status === "skipped") {
+      const review = title.createEl("button", { text: "Review in note" });
+      review.addEventListener("click", () => {
+        void this.plugin.reviewEdit(edit, {
+          onResolve: (outcome) => {
+            if (outcome !== "dismissed") this.setEditStatus(message, index, outcome);
+          },
+        });
+      });
+    } else if (status === "queued") {
+      // Does nothing while another edit is under review; restarts a queue that was interrupted.
+      const resume = title.createEl("button", { text: "Review now" });
+      resume.addEventListener("click", () => {
+        this.plugin.resumeQueue();
+      });
+    }
     card.createEl("pre", { cls: "claude-inline-edit-old", text: edit.search });
     if (edit.replace) {
       card.createEl("pre", { cls: "claude-inline-edit-new", text: edit.replace });
