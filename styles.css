@@ -1,0 +1,320 @@
+/* Inline edit */
+
+.claude-inline-prompt {
+  box-sizing: border-box;
+  margin: 6px 0;
+  padding: 8px 10px;
+  max-width: 640px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 8px);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s, 0 2px 8px rgba(0, 0, 0, 0.12));
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small, 13px);
+  line-height: 1.4;
+  cursor: default;
+}
+
+.claude-inline-prompt:focus-within {
+  border-color: var(--interactive-accent);
+}
+
+textarea.claude-inline-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  max-height: 160px;
+  field-sizing: content;
+  padding: 2px 0;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  resize: none;
+  background: transparent;
+  color: var(--text-normal);
+  font: inherit;
+}
+
+textarea.claude-inline-input:focus,
+textarea.claude-inline-input:hover {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.claude-inline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.claude-inline-status {
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller, 12px);
+}
+
+.claude-inline-status.is-error {
+  color: var(--text-error);
+}
+
+.claude-inline-prompt[data-status="running"] .claude-inline-status {
+  animation: claude-inline-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes claude-inline-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.claude-inline-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+button.claude-inline-button {
+  height: auto;
+  padding: 3px 8px;
+  font-size: var(--font-ui-smaller, 12px);
+}
+
+.claude-inline-kbd {
+  margin-left: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  opacity: 0.65;
+}
+
+.claude-inline-target {
+  background-color: var(--text-highlight-bg, rgba(255, 208, 0, 0.25));
+}
+
+.claude-inline-removed {
+  background-color: rgba(var(--color-red-rgb, 233, 49, 71), 0.25);
+  text-decoration: line-through;
+  text-decoration-color: rgba(var(--color-red-rgb, 233, 49, 71), 0.7);
+}
+
+.claude-inline-proposal {
+  box-sizing: border-box;
+  margin: 4px 0 6px;
+  padding: 6px 10px;
+  border-left: 3px solid rgba(var(--color-green-rgb, 8, 185, 78), 0.8);
+  border-radius: 0 var(--radius-s, 4px) var(--radius-s, 4px) 0;
+  background: rgba(var(--color-green-rgb, 8, 185, 78), 0.08);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: default;
+}
+
+.claude-inline-proposal[hidden] {
+  display: none;
+}
+
+.claude-inline-proposal.is-streaming {
+  color: var(--text-muted);
+}
+
+.claude-inline-added {
+  background-color: rgba(var(--color-green-rgb, 8, 185, 78), 0.28);
+  border-radius: 2px;
+}
+
+.claude-inline-note {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* Chat sidebar */
+
+.claude-inline-chat {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0;
+}
+
+.claude-inline-chat-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.claude-inline-chat-history {
+  flex: 1;
+  min-width: 0;
+}
+
+.claude-inline-chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px;
+  user-select: text;
+}
+
+.claude-inline-chat-empty {
+  margin-top: 30%;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.claude-inline-chat-hint {
+  margin-top: 6px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller, 12px);
+}
+
+.claude-inline-chat-message {
+  margin-bottom: 14px;
+}
+
+.claude-inline-chat-message.is-user {
+  padding: 8px 10px;
+  border-radius: var(--radius-m, 8px);
+  background: var(--background-secondary-alt, var(--background-modifier-hover));
+}
+
+.claude-inline-chat-message.is-error {
+  color: var(--text-error);
+}
+
+.claude-inline-chat-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.claude-inline-chat-message .markdown-rendered > :first-child {
+  margin-top: 0;
+}
+
+.claude-inline-chat-message .markdown-rendered > :last-child {
+  margin-bottom: 0;
+}
+
+.claude-inline-chat-composer {
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.claude-inline-chat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.claude-inline-chat-chips:not(:empty) {
+  margin-bottom: 6px;
+}
+
+.claude-inline-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 4px);
+  background: var(--background-primary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller, 12px);
+}
+
+.claude-inline-chip-icon,
+.claude-inline-chip-remove {
+  display: inline-flex;
+}
+
+.claude-inline-chip .svg-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.claude-inline-chip-remove {
+  cursor: pointer;
+}
+
+.claude-inline-chip-remove:hover {
+  color: var(--text-normal);
+}
+
+textarea.claude-inline-chat-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 200px;
+  resize: vertical;
+}
+
+.claude-inline-chat-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.claude-inline-chat-status {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller, 12px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.claude-inline-chat-status.is-error {
+  color: var(--text-error);
+}
+
+.claude-inline-edit-card {
+  margin: 8px 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 8px);
+  overflow: hidden;
+  font-size: var(--font-ui-small, 13px);
+}
+
+.claude-inline-edit-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.claude-inline-edit-card pre {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-text);
+  font-size: inherit;
+}
+
+.claude-inline-edit-card .claude-inline-chat-hint {
+  margin: 0;
+  padding: 6px 8px;
+}
+
+pre.claude-inline-edit-old {
+  background: rgba(var(--color-red-rgb, 233, 49, 71), 0.12);
+}
+
+pre.claude-inline-edit-new {
+  background: rgba(var(--color-green-rgb, 8, 185, 78), 0.12);
+}

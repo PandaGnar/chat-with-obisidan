@@ -1,0 +1,9 @@
+{
+  "id": "claude-inline",
+  "name": "Claude Inline",
+  "version": "0.1.0",
+  "minAppVersion": "1.7.2",
+  "description": "Cursor-style inline edit and chat for your notes, powered by Claude Code.",
+  "author": "",
+  "isDesktopOnly": true
+}

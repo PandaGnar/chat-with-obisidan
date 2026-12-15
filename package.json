@@ -1,0 +1,51 @@
+{
+  "name": "claude-inline",
+  "version": "0.1.0",
+  "description": "Cursor-style inline edit and chat for Obsidian, powered by Claude Code.",
+  "main": "main.js",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "tsx esbuild.config.ts",
+    "build": "tsc --noEmit && tsx esbuild.config.ts production",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:integration": "CLAUDE_INTEGRATION=1 vitest run tests/integration",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test"
+  },
+  "keywords": [
+    "obsidian",
+    "claude"
+  ],
+  "devDependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.13",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-obsidianmd": "^0.6.0",
+    "globals": "^17.15.0",
+    "jiti": "^2.7.0",
+    "jsdom": "^31.3.0",
+    "obsidian": "^1.16.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "diff": "^9.0.0"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}
