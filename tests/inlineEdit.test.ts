@@ -132,6 +132,42 @@ describe("opening", () => {
   });
 });
 
+describe("highlighting", () => {
+  const lines = (editor: EditorView) =>
+    Array.from(editor.dom.querySelectorAll(".claude-inline-line")).map((line) => line.textContent);
+
+  it("tints the whole of each line the selection touches", () => {
+    const doc = "one\ntwo\nthree\nfour";
+    const t = setup(doc, doc.indexOf("wo"), doc.indexOf("ree"));
+    t.open();
+    expect(lines(t.editor)).toEqual(["two", "three"]);
+    expect(t.editor.dom.querySelector(".claude-inline-line.is-first")?.textContent).toBe("two");
+    expect(t.editor.dom.querySelector(".claude-inline-line.is-last")?.textContent).toBe("three");
+  });
+
+  it("stops at the last selected line when the selection ends at a line start", () => {
+    const doc = "one\ntwo\nthree";
+    const t = setup(doc, 0, doc.indexOf("two"));
+    t.open();
+    expect(lines(t.editor)).toEqual(["one"]);
+  });
+
+  it("tints the line the cursor is on when nothing is selected", () => {
+    const doc = "one\ntwo\nthree";
+    const at = doc.indexOf("wo");
+    const t = setup(doc, at, at);
+    t.open();
+    expect(lines(t.editor)).toEqual(["two"]);
+  });
+
+  it("clears the tint when the edit is closed", () => {
+    const t = setup();
+    t.open();
+    rejectInlineEdit(t.editor);
+    expect(lines(t.editor)).toEqual([]);
+  });
+});
+
 describe("generating", () => {
   it("sends the selection, its surroundings and the instruction", () => {
     const t = setup();

@@ -2,7 +2,7 @@
 
 .claude-inline-prompt {
   box-sizing: border-box;
-  margin: 6px 0;
+  margin: 6px 0 4px;
   padding: 8px 10px;
   max-width: 640px;
   border: 1px solid var(--background-modifier-border);
@@ -94,8 +94,23 @@ button.claude-inline-button {
   opacity: 0.65;
 }
 
+.cm-line.claude-inline-line {
+  background-color: color-mix(in srgb, var(--interactive-accent) 9%, transparent);
+  box-shadow: inset 2px 0 0 var(--interactive-accent);
+}
+
+.cm-line.claude-inline-line.is-first {
+  border-top-right-radius: var(--radius-s, 4px);
+}
+
+.cm-line.claude-inline-line.is-last {
+  border-bottom-right-radius: var(--radius-s, 4px);
+}
+
+/* The exact selection, a shade stronger than the lines it sits on. */
 .claude-inline-target {
-  background-color: var(--text-highlight-bg, rgba(255, 208, 0, 0.25));
+  background-color: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+  border-radius: 2px;
 }
 
 .claude-inline-removed {

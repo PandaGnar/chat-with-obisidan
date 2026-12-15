@@ -5,7 +5,22 @@ import * as fs from "node:fs";
 import { buildArgs, ClaudeCliBackend, promptFile } from "../src/backend/claudeCli";
 import { BackendError, CancelledError, type RunRequest } from "../src/backend/types";
 
-const fakeClaude = path.join(import.meta.dirname, "fixtures", "fake-claude.ts");
+const fakeScript = path.join(import.meta.dirname, "fixtures", "fake-claude.ts");
+
+/**
+ * Windows cannot start a script from its shebang line, so there the fake CLI is reached through
+ * a batch shim, the same way an npm-installed `claude.cmd` is.
+ */
+function windowsShim(): string {
+  const shim = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "fake-claude-")), "claude.cmd");
+  fs.writeFileSync(
+    shim,
+    `@echo off\r\n"${process.execPath}" --disable-warning=ExperimentalWarning "${fakeScript}" %*\r\n`,
+  );
+  return shim;
+}
+
+const fakeClaude = process.platform === "win32" ? windowsShim() : fakeScript;
 const base: RunRequest = { prompt: "hi", cwd: os.tmpdir(), tools: [], persistSession: false };
 
 describe("buildArgs", () => {

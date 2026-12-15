@@ -113,6 +113,16 @@ function buildDecorations(state: EditorState, value: InlineCore): DecorationSet 
   // belongs under the last selected line, not under the one after it.
   const endsAtLineStart = hasTarget && doc.lineAt(value.to).from === value.to;
   const lastLine = doc.lineAt(endsAtLineStart ? value.to - 1 : value.to);
+
+  // The lines being edited (or the line being written on) are tinted across their full width,
+  // so the edit reads as one block with the prompt box above it.
+  const firstLine = doc.lineAt(value.from);
+  for (let number = firstLine.number; number <= lastLine.number; number++) {
+    const classes = ["claude-inline-line"];
+    if (number === firstLine.number) classes.push("is-first");
+    if (number === lastLine.number) classes.push("is-last");
+    ranges.push(Decoration.line({ class: classes.join(" ") }).range(doc.line(number).from));
+  }
   ranges.push(
     Decoration.widget({
       widget: new ElementWidget(value.session.proposalEl),
